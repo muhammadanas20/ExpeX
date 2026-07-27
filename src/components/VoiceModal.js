@@ -16,16 +16,8 @@ import Animated, {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
+import { useSpeechRecognitionEvent, ExpoSpeechRecognitionModule } from 'expo-speech-recognition';
 import { colors, shadows } from '../constants/colors';
-
-// Try importing expo-speech-recognition safely
-let ExpoSpeechRecognitionModule = null;
-try {
-  const mod = require('expo-speech-recognition');
-  ExpoSpeechRecognitionModule = mod.ExpoSpeechRecognitionModule || null;
-} catch (e) {
-  ExpoSpeechRecognitionModule = null;
-}
 
 function parseExpenseFromText(text) {
   if (!text) return { title: 'Expense', amount: 0, category: 'Other', rawText: '' };
@@ -108,16 +100,46 @@ export default function VoiceModal({ visible, onClose, onExpenseParsed }) {
   const [parsedExpense, setParsedExpense] = useState(null);
   const [step, setStep] = useState('listening'); // 'listening' | 'confirm'
   const [isListening, setIsListening] = useState(false);
-  const [speechStatus, setSpeechStatus] = useState('Speak in Urdu, Hindi, or English');
+  const [speechStatus, setSpeechStatus] = useState('Tap mic to speak your expense');
 
   const webRecognitionRef = useRef(null);
+
+  // Native Speech Event Listeners
+  useSpeechRecognitionEvent('start', () => {
+    setIsListening(true);
+    setSpeechStatus('Listening... Speak your expense');
+  });
+
+  useSpeechRecognitionEvent('result', (event) => {
+    const transcript = event.results?.[0]?.transcript;
+    if (transcript) {
+      setManualText(transcript);
+      setSpeechStatus(`Heard: "${transcript}"`);
+    }
+  });
+
+  useSpeechRecognitionEvent('error', (event) => {
+    console.log('Speech recognition error:', event?.error, event?.message);
+    setIsListening(false);
+    if (event?.error === 'no-match') {
+      setSpeechStatus('Could not hear clearly. Tap mic to try again.');
+    } else if (event?.error === 'not-allowed') {
+      setSpeechStatus('Microphone permission required. Tap mic or type below.');
+    } else {
+      setSpeechStatus('Tap mic to speak or type expense below');
+    }
+  });
+
+  useSpeechRecognitionEvent('end', () => {
+    setIsListening(false);
+  });
 
   useEffect(() => {
     if (visible) {
       setStep('listening');
       setManualText('');
       setParsedExpense(null);
-      setSpeechStatus('Speak naturally (e.g. "500 rupay biryani ke")');
+      setSpeechStatus('Tap mic to speak (e.g. "500 rs biryani")');
       startVoiceRecognition();
     } else {
       stopVoiceRecognition();
@@ -130,26 +152,39 @@ export default function VoiceModal({ visible, onClose, onExpenseParsed }) {
 
   const startVoiceRecognition = async () => {
     setIsListening(true);
-    setSpeechStatus('Listening... (Urdu / Hindi / English)');
+    setSpeechStatus('Listening... Speak now');
 
-    // 1. Native Expo Speech Recognition with multi-language fallback (ur-PK, en-PK, hi-IN, en-US)
+    // 1. Native Expo Speech Recognition
     if (ExpoSpeechRecognitionModule) {
       try {
         const perm = await ExpoSpeechRecognitionModule.requestPermissionsAsync().catch(() => ({ granted: false }));
         if (perm.granted) {
-          ExpoSpeechRecognitionModule.start({
-            lang: 'ur-PK', // Supports Urdu, Roman Urdu & English speech
-            interimResults: true,
-            maxAlternatives: 1,
-          });
+          try {
+            await ExpoSpeechRecognitionModule.start({
+              lang: 'en-US',
+              interimResults: true,
+              maxAlternatives: 1,
+            });
+            return;
+          } catch (e1) {
+            // Fallback without lang parameter if locale is different
+            await ExpoSpeechRecognitionModule.start({
+              interimResults: true,
+            }).catch(() => {});
+            return;
+          }
+        } else {
+          setIsListening(false);
+          setSpeechStatus('Microphone permission denied. Type below.');
           return;
         }
       } catch (e) {
-        console.log('Native speech error:', e);
+        console.log('Native speech recognition start error:', e);
+        setIsListening(false);
       }
     }
 
-    // 2. Web Speech API (Browser / Chrome / Edge)
+    // 2. Web Speech API (Browser)
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
       const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (SpeechRecognition) {
@@ -157,14 +192,16 @@ export default function VoiceModal({ visible, onClose, onExpenseParsed }) {
           const rec = new SpeechRecognition();
           rec.continuous = false;
           rec.interimResults = true;
-          rec.lang = 'ur-PK';
 
           rec.onresult = (event) => {
             let transcript = '';
             for (let i = event.resultIndex; i < event.results.length; i++) {
               transcript += event.results[i][0].transcript;
             }
-            if (transcript) setManualText(transcript);
+            if (transcript) {
+              setManualText(transcript);
+              setSpeechStatus(`Heard: "${transcript}"`);
+            }
           };
 
           rec.onerror = () => {
@@ -183,7 +220,8 @@ export default function VoiceModal({ visible, onClose, onExpenseParsed }) {
       }
     }
 
-    setSpeechStatus('Type your expense (e.g. "500 rupay biryani")');
+    setIsListening(false);
+    setSpeechStatus('Type your expense (e.g. "500 rupees biryani")');
   };
 
   const stopVoiceRecognition = () => {
@@ -205,7 +243,7 @@ export default function VoiceModal({ visible, onClose, onExpenseParsed }) {
   const toggleListening = () => {
     if (isListening) {
       stopVoiceRecognition();
-      setSpeechStatus('Stopped. Tap mic to listen again or type below.');
+      setSpeechStatus('Stopped listening. Tap mic or type below.');
     } else {
       startVoiceRecognition();
     }
@@ -214,7 +252,7 @@ export default function VoiceModal({ visible, onClose, onExpenseParsed }) {
   const handleSubmit = () => {
     const text = manualText.trim();
     if (!text) {
-      Alert.alert('Empty Input', 'Please speak or type your expense (e.g. "500 rupay biryani ke" or "1200 petrol").');
+      Alert.alert('Empty Input', 'Please speak or type your expense (e.g. "500 rupees biryani" or "1200 petrol").');
       return;
     }
     stopVoiceRecognition();
