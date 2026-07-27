@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useRef, useCallback } from 'react';
 import {
   View,
   Text,
@@ -7,6 +7,7 @@ import {
   Alert,
   StyleSheet,
   RefreshControl,
+  useWindowDimensions,
 } from 'react-native';
 import Animated, { Layout } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -21,15 +22,32 @@ import EmptyState from '../components/EmptyState';
 import AnimatedLoader from '../components/AnimatedLoader';
 import FooterCredit from '../components/FooterCredit';
 
-const categories = ['All', 'Food', 'Transport', 'Shopping', 'Bills', 'Entertainment', 'Health', 'Education', 'Grocery', 'Salary', 'Other'];
+const categories = [
+  { name: 'All', icon: 'grid-outline' },
+  { name: 'Food', icon: 'fast-food-outline' },
+  { name: 'Transport', icon: 'car-outline' },
+  { name: 'Shopping', icon: 'cart-outline' },
+  { name: 'Bills', icon: 'receipt-outline' },
+  { name: 'Entertainment', icon: 'film-outline' },
+  { name: 'Health', icon: 'medkit-outline' },
+  { name: 'Education', icon: 'book-outline' },
+  { name: 'Grocery', icon: 'basket-outline' },
+  { name: 'Salary', icon: 'wallet-outline' },
+  { name: 'Other', icon: 'ellipse-outline' },
+];
 
 export default function HistoryScreen() {
+  const { width: screenWidth } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
+
   const [expenses, setExpenses] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState('all');
+  const [activeIndex, setActiveIndex] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
+
+  const topScrollRef = useRef(null);
+  const pagerRef = useRef(null);
 
   useFocusEffect(
     useCallback(() => {
@@ -104,6 +122,24 @@ export default function HistoryScreen() {
     );
   };
 
+  const selectCategory = (index) => {
+    setActiveIndex(index);
+    try {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    } catch (e) {}
+    pagerRef.current?.scrollTo({ x: index * screenWidth, animated: true });
+    topScrollRef.current?.scrollTo({ x: Math.max(0, index * 90 - 40), animated: true });
+  };
+
+  const handlePageScrollEnd = (e) => {
+    const offsetX = e.nativeEvent.contentOffset.x;
+    const index = Math.round(offsetX / screenWidth);
+    if (index !== activeIndex && index >= 0 && index < categories.length) {
+      setActiveIndex(index);
+      topScrollRef.current?.scrollTo({ x: Math.max(0, index * 90 - 40), animated: true });
+    }
+  };
+
   if (loading) {
     return (
       <LinearGradient colors={[colors.bg, colors.bgLight]} style={styles.container}>
@@ -112,99 +148,127 @@ export default function HistoryScreen() {
     );
   }
 
-  const filteredExpenses = filter === 'all'
+  const activeCatObj = categories[activeIndex];
+  const activeCatName = activeCatObj.name;
+  
+  const currentFilteredExpenses = activeCatName === 'All'
     ? expenses
-    : expenses.filter((e) => e.category.toLowerCase() === filter.toLowerCase());
+    : expenses.filter((e) => e.category.toLowerCase() === activeCatName.toLowerCase());
 
-  const totalFilteredAmount = filteredExpenses.reduce((sum, item) => sum + (item.amount || 0), 0);
+  const currentTotalAmount = currentFilteredExpenses.reduce((sum, item) => sum + (item.amount || 0), 0);
   const paddingTop = Math.max(insets.top + 12, 44);
 
   return (
     <LinearGradient colors={[colors.bg, colors.bgLight]} style={styles.container}>
+      {/* Header */}
       <View style={[styles.header, { paddingTop }]}>
         <View>
           <Text style={styles.headerTitle}>History</Text>
-          <Text style={styles.headerCount}>{filteredExpenses.length} entries</Text>
+          <Text style={styles.swipeHint}>Swipe left/right to switch categories</Text>
         </View>
         <View style={styles.totalBadge}>
-          <Text style={styles.totalBadgeLabel}>Total</Text>
-          <Text style={styles.totalBadgeValue}>Rs {totalFilteredAmount.toLocaleString('en-PK')}</Text>
+          <Text style={styles.totalBadgeLabel}>{activeCatName}</Text>
+          <Text style={styles.totalBadgeValue}>Rs {currentTotalAmount.toLocaleString('en-PK')}</Text>
         </View>
       </View>
 
+      {/* Category Chips Bar */}
+      <View style={styles.filterWrapper}>
+        <ScrollView
+          ref={topScrollRef}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filterContainer}
+        >
+          {categories.map((cat, idx) => {
+            const isActive = idx === activeIndex;
+            return (
+              <TouchableOpacity
+                key={cat.name}
+                onPress={() => selectCategory(idx)}
+                style={[styles.filterChip, isActive && styles.filterChipActive]}
+                activeOpacity={0.7}
+              >
+                <Ionicons
+                  name={cat.icon}
+                  size={14}
+                  color={isActive ? colors.primaryLight : colors.textMuted}
+                />
+                <Text style={[styles.filterText, isActive && styles.filterTextActive]}>
+                  {cat.name}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      </View>
+
+      {/* Horizontal Swipe Pager for Categories */}
       <ScrollView
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={colors.primaryLight}
-            colors={[colors.primaryLight]}
-          />
-        }
+        ref={pagerRef}
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        onMomentumScrollEnd={handlePageScrollEnd}
+        style={styles.pager}
       >
-        <View style={styles.filterWrapper}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.filterContainer}
-          >
-            {categories.map((cat) => {
-              const catKey = cat.toLowerCase();
-              const isActive = (filter === 'all' && catKey === 'all') || filter.toLowerCase() === catKey;
-              return (
-                <TouchableOpacity
-                  key={cat}
-                  onPress={() => {
-                    try {
-                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    } catch (e) {}
-                    setFilter(catKey);
-                  }}
-                  style={[styles.filterChip, isActive && styles.filterChipActive]}
-                >
-                  <Text style={[styles.filterText, isActive && styles.filterTextActive]}>
-                    {cat}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-        </View>
+        {categories.map((cat) => {
+          const isAll = cat.name === 'All';
+          const catExpenses = isAll
+            ? expenses
+            : expenses.filter((e) => e.category.toLowerCase() === cat.name.toLowerCase());
 
-        {filteredExpenses.length === 0 ? (
-          <EmptyState
-            icon="search-outline"
-            title={filter !== 'all' ? `No ${filter} expenses` : 'No expenses found'}
-            subtitle={
-              filter !== 'all'
-                ? 'Try selecting a different category filter'
-                : 'Tap the mic button to add your first expense'
-            }
-          />
-        ) : (
-          <Animated.View layout={Layout.springify().damping(15)}>
-            {filteredExpenses.map((item, index) => (
-              <ExpenseCard
-                key={item.id}
-                item={item}
-                index={index}
-                onPress={handlePress}
-                onDelete={handleDelete}
-              />
-            ))}
-          </Animated.View>
-        )}
+          return (
+            <View key={cat.name} style={{ width: screenWidth, flex: 1 }}>
+              <ScrollView
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={styles.pageContent}
+                refreshControl={
+                  <RefreshControl
+                    refreshing={refreshing}
+                    onRefresh={onRefresh}
+                    tintColor={colors.primaryLight}
+                    colors={[colors.primaryLight]}
+                  />
+                }
+              >
+                {catExpenses.length === 0 ? (
+                  <EmptyState
+                    icon={cat.icon}
+                    title={isAll ? 'No expenses added yet' : `No ${cat.name} expenses`}
+                    subtitle={
+                      isAll
+                        ? 'Tap the mic button below to record your first expense'
+                        : `Swipe or tap to view other category entries`
+                    }
+                  />
+                ) : (
+                  <Animated.View layout={Layout.springify().damping(15)}>
+                    {catExpenses.map((item, index) => (
+                      <ExpenseCard
+                        key={item.id}
+                        item={item}
+                        index={index}
+                        onPress={handlePress}
+                        onDelete={handleDelete}
+                      />
+                    ))}
+                  </Animated.View>
+                )}
 
-        {expenses.length > 0 && (
-          <TouchableOpacity style={styles.clearBtn} onPress={handleClearAll}>
-            <Ionicons name="trash-bin-outline" size={16} color={colors.danger} />
-            <Text style={styles.clearText}>Clear All History</Text>
-          </TouchableOpacity>
-        )}
+                {isAll && expenses.length > 0 && (
+                  <TouchableOpacity style={styles.clearBtn} onPress={handleClearAll}>
+                    <Ionicons name="trash-bin-outline" size={16} color={colors.danger} />
+                    <Text style={styles.clearText}>Clear All History</Text>
+                  </TouchableOpacity>
+                )}
 
-        <FooterCredit />
-        <View style={{ height: 90 }} />
+                <FooterCredit />
+                <View style={{ height: 90 }} />
+              </ScrollView>
+            </View>
+          );
+        })}
       </ScrollView>
     </LinearGradient>
   );
@@ -219,16 +283,16 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 20,
-    paddingBottom: 12,
+    paddingBottom: 10,
   },
   headerTitle: {
     fontSize: 26,
     fontWeight: '800',
     color: colors.text,
   },
-  headerCount: {
-    fontSize: 13,
-    color: colors.textSecondary,
+  swipeHint: {
+    fontSize: 11,
+    color: colors.textMuted,
     fontWeight: '500',
     marginTop: 2,
   },
@@ -253,7 +317,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   filterWrapper: {
-    marginBottom: 8,
+    marginBottom: 6,
   },
   filterContainer: {
     paddingHorizontal: 16,
@@ -263,6 +327,9 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   filterChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     paddingVertical: 7,
     paddingHorizontal: 14,
     borderRadius: 18,
@@ -281,6 +348,12 @@ const styles = StyleSheet.create({
   },
   filterTextActive: {
     color: colors.primaryLight,
+  },
+  pager: {
+    flex: 1,
+  },
+  pageContent: {
+    paddingBottom: 20,
   },
   clearBtn: {
     flexDirection: 'row',
