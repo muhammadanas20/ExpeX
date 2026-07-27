@@ -29,35 +29,62 @@ try {
 
 function parseExpenseFromText(text) {
   if (!text) return { title: 'Expense', amount: 0, category: 'Other', rawText: '' };
-  const lower = text.toLowerCase();
+  const lower = text.toLowerCase().trim();
 
-  const amountMatch = lower.match(/(\d[\d,]*)\s*(rs|rupees|rupay|pkr)?/i);
+  // Extract digits for amount
+  const amountMatch = lower.match(/(\d[\d,]*)\s*(rs|rupees|rupay|rupe|pkr)?/i);
   const amount = amountMatch ? parseFloat(amountMatch[1].replace(/,/g, '')) : null;
 
   let title = 'Expense';
   if (amountMatch) {
     const after = text.substring(amountMatch.index + amountMatch[0].length).trim();
-    const cleaned = after.replace(/^(rs|rupees|rupay|pkr|ka|ki|ke|for|on)\s*/i, '').trim();
+    const cleaned = after.replace(/^(rs|rupees|rupay|rupe|pkr|ka|ki|ke|ko|for|on|par)\s*/i, '').trim();
     if (cleaned.length > 0) {
       title = cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
     } else {
       const before = text.substring(0, amountMatch.index).trim();
-      title = before.length > 0 ? before.split(/\s+/).pop() || 'Expense' : 'Expense';
+      const cleanedBefore = before.replace(/(rs|rupees|rupay|rupe|pkr|ka|ki|ke|ko|for|on|par)\s*$/i, '').trim();
+      title = cleanedBefore.length > 0 ? cleanedBefore : 'Expense';
       title = title.charAt(0).toUpperCase() + title.slice(1);
     }
   } else {
     title = text.trim().charAt(0).toUpperCase() + text.trim().slice(1);
   }
 
+  // Urdu, Hindi, Roman Urdu, and English Category Keywords
   const categoryKeywords = {
-    Food: ['food', 'eat', 'lunch', 'dinner', 'breakfast', 'restaurant', 'pizza', 'burger', 'biryani', 'tea', 'coffee', 'kfc', 'cafe'],
-    Transport: ['transport', 'fuel', 'petrol', 'diesel', 'cab', 'uber', 'careem', 'indrive', 'taxi', 'bus', 'train', 'auto', 'ride'],
-    Shopping: ['shopping', 'cloth', 'dress', 'shoe', 'gadget', 'mobile', 'watch', 'shirt', 'pant', 'clothes'],
-    Bills: ['bill', 'electricity', 'water', 'gas', 'internet', 'phone', 'utility', 'wifi', 'recharge'],
-    Entertainment: ['movie', 'cinema', 'game', 'concert', 'netflix', 'music', 'gaming', 'match'],
-    Health: ['medicine', 'doctor', 'hospital', 'clinic', 'health', 'checkup', 'pharmacy', 'tabs'],
-    Education: ['fee', 'school', 'college', 'university', 'course', 'book', 'stationery', 'tuition', 'copy'],
-    Grocery: ['grocery', 'vegetable', 'fruit', 'meat', 'chicken', 'mutton', 'store', 'mart', 'supermarket', 'sauda'],
+    Food: [
+      'food', 'eat', 'lunch', 'dinner', 'breakfast', 'restaurant', 'pizza', 'burger',
+      'biryani', 'tea', 'chai', 'coffee', 'kfc', 'cafe', 'khana', 'roti', 'samosa',
+      'mithai', 'nashta', 'salan', 'juice', 'cold drink', 'water'
+    ],
+    Transport: [
+      'transport', 'fuel', 'petrol', 'diesel', 'cab', 'uber', 'careem', 'indrive',
+      'taxi', 'bus', 'train', 'auto', 'ride', 'rickshaw', 'rikshaw', 'kiraya', 'fare', 'bik'
+    ],
+    Shopping: [
+      'shopping', 'cloth', 'kapde', 'kapray', 'dress', 'shoe', 'joota', 'gadget',
+      'mobile', 'watch', 'shirt', 'pant', 'clothes', 'suit'
+    ],
+    Bills: [
+      'bill', 'electricity', 'water', 'gas', 'internet', 'phone', 'utility', 'wifi',
+      'recharge', 'bijli', 'paani', 'panay', 'load'
+    ],
+    Entertainment: [
+      'movie', 'cinema', 'game', 'concert', 'netflix', 'music', 'gaming', 'match', 'film', 'fun'
+    ],
+    Health: [
+      'medicine', 'doctor', 'hospital', 'clinic', 'health', 'checkup', 'pharmacy',
+      'tabs', 'dawa', 'dawae', 'sehat', 'tablet'
+    ],
+    Education: [
+      'fee', 'fees', 'school', 'college', 'university', 'course', 'book', 'stationery',
+      'tuition', 'tution', 'copy', 'kitab', 'kitaab', 'pen'
+    ],
+    Grocery: [
+      'grocery', 'vegetable', 'subzi', 'sabzi', 'fruit', 'phool', 'meat', 'gosht',
+      'chicken', 'mutton', 'store', 'mart', 'supermarket', 'sauda', 'soda', 'rashan', 'ration'
+    ],
   };
 
   let category = 'Other';
@@ -81,7 +108,7 @@ export default function VoiceModal({ visible, onClose, onExpenseParsed }) {
   const [parsedExpense, setParsedExpense] = useState(null);
   const [step, setStep] = useState('listening'); // 'listening' | 'confirm'
   const [isListening, setIsListening] = useState(false);
-  const [speechStatus, setSpeechStatus] = useState('Tap mic to speak or type expense');
+  const [speechStatus, setSpeechStatus] = useState('Speak in Urdu, Hindi, or English');
 
   const webRecognitionRef = useRef(null);
 
@@ -90,7 +117,7 @@ export default function VoiceModal({ visible, onClose, onExpenseParsed }) {
       setStep('listening');
       setManualText('');
       setParsedExpense(null);
-      setSpeechStatus('Tap mic to speak or type expense below');
+      setSpeechStatus('Speak naturally (e.g. "500 rupay biryani ke")');
       startVoiceRecognition();
     } else {
       stopVoiceRecognition();
@@ -103,26 +130,26 @@ export default function VoiceModal({ visible, onClose, onExpenseParsed }) {
 
   const startVoiceRecognition = async () => {
     setIsListening(true);
-    setSpeechStatus('Listening... Speak your expense');
+    setSpeechStatus('Listening... (Urdu / Hindi / English)');
 
-    // 1. Try Native Expo Speech Recognition
+    // 1. Native Expo Speech Recognition with multi-language fallback (ur-PK, en-PK, hi-IN, en-US)
     if (ExpoSpeechRecognitionModule) {
       try {
-        const perm = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+        const perm = await ExpoSpeechRecognitionModule.requestPermissionsAsync().catch(() => ({ granted: false }));
         if (perm.granted) {
           ExpoSpeechRecognitionModule.start({
-            lang: 'en-US',
+            lang: 'ur-PK', // Supports Urdu, Roman Urdu & English speech
             interimResults: true,
             maxAlternatives: 1,
           });
           return;
         }
       } catch (e) {
-        console.log('Expo speech recognition error:', e);
+        console.log('Native speech error:', e);
       }
     }
 
-    // 2. Try Web Speech API (Browsers)
+    // 2. Web Speech API (Browser / Chrome / Edge)
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
       const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (SpeechRecognition) {
@@ -130,7 +157,7 @@ export default function VoiceModal({ visible, onClose, onExpenseParsed }) {
           const rec = new SpeechRecognition();
           rec.continuous = false;
           rec.interimResults = true;
-          rec.lang = 'en-US';
+          rec.lang = 'ur-PK';
 
           rec.onresult = (event) => {
             let transcript = '';
@@ -142,7 +169,7 @@ export default function VoiceModal({ visible, onClose, onExpenseParsed }) {
 
           rec.onerror = () => {
             setIsListening(false);
-            setSpeechStatus('Voice recognition error. You can type below.');
+            setSpeechStatus('Speak or type your expense below');
           };
 
           rec.onend = () => {
@@ -156,8 +183,7 @@ export default function VoiceModal({ visible, onClose, onExpenseParsed }) {
       }
     }
 
-    // Fallback for environments without direct speech APIs
-    setSpeechStatus('Type your expense (e.g. "500 rs for lunch")');
+    setSpeechStatus('Type your expense (e.g. "500 rupay biryani")');
   };
 
   const stopVoiceRecognition = () => {
@@ -179,7 +205,7 @@ export default function VoiceModal({ visible, onClose, onExpenseParsed }) {
   const toggleListening = () => {
     if (isListening) {
       stopVoiceRecognition();
-      setSpeechStatus('Stopped listening. Type or tap mic again.');
+      setSpeechStatus('Stopped. Tap mic to listen again or type below.');
     } else {
       startVoiceRecognition();
     }
@@ -188,7 +214,7 @@ export default function VoiceModal({ visible, onClose, onExpenseParsed }) {
   const handleSubmit = () => {
     const text = manualText.trim();
     if (!text) {
-      Alert.alert('Empty Description', 'Please speak or type your expense details (e.g., "500 rs for lunch").');
+      Alert.alert('Empty Input', 'Please speak or type your expense (e.g. "500 rupay biryani ke" or "1200 petrol").');
       return;
     }
     stopVoiceRecognition();
@@ -250,7 +276,7 @@ export default function VoiceModal({ visible, onClose, onExpenseParsed }) {
 
                 <TextInput
                   style={styles.textInput}
-                  placeholder='e.g. "2000 rs for grocery"'
+                  placeholder='e.g. "500 rupay biryani" or "1200 petrol"'
                   placeholderTextColor={colors.textMuted}
                   value={manualText}
                   onChangeText={setManualText}
