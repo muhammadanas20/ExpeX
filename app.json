@@ -1,0 +1,43 @@
+{
+  "expo": {
+    "name": "ExpeX Tracker",
+    "slug": "expensex",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "backgroundColor": "#0D0D1A",
+      "resizeMode": "contain"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.expensex.app",
+      "infoPlist": {
+        "NSSpeechRecognitionUsageDescription": "Allow ExpeX to use speech recognition to log your expenses automatically.",
+        "NSMicrophoneUsageDescription": "Allow ExpeX to access your microphone for voice expense tracking."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0D0D1A"
+      },
+      "package": "com.expensex.app",
+      "permissions": [
+        "RECORD_AUDIO",
+        "MODIFY_AUDIO_SETTINGS"
+      ]
+    },
+    "plugins": [
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Allow ExpeX to access your microphone for voice expense tracking."
+        }
+      ]
+    ],
+    "newArchEnabled": true
+  }
+}

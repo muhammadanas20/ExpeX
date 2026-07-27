@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Voice Expense Tracker</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: Arial, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      background: #f4f7fb;
+      color: #1f2937;
+    }
+
+    header {
+      background: #2563eb;
+      color: white;
+      padding: 22px;
+      text-align: center;
+    }
+
+    header h1 {
+      margin: 0 0 6px;
+    }
+
+    .container {
+      max-width: 1000px;
+      margin: 25px auto;
+      padding: 0 16px;
+    }
+
+    .card {
+      background: white;
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.07);
+    }
+
+    .dashboard {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 15px;
+    }
+
+    .stat {
+      background: #eff6ff;
+      border-radius: 12px;
+      padding: 18px;
+    }
+
+    .stat h3 {
+      margin: 0 0 8px;
+      color: #475569;
+      font-size: 15px;
+    }
+
+    .stat strong {
+      font-size: 25px;
+      color: #1d4ed8;
+    }
+
+    label {
+      display: block;
+      margin-top: 12px;
+      margin-bottom: 6px;
+      font-weight: bold;
+    }
+
+    input, textarea, select, button {
+      width: 100%;
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      font-size: 15px;
+    }
+
+    textarea {
+      min-height: 80px;
+      resize: vertical;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      font-weight: bold;
+      margin-top: 15px;
+    }
+
+    .voice-btn {
+      background: #dc2626;
+      color: white;
+    }
+
+    .voice-btn:hover {
+      background: #b91c1c;
+    }
+
+    .save-btn {
+      background: #16a34a;
+      color: white;
+    }
+
+    .save-btn:hover {
+      background: #15803d;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 15px;
+    }
+
+    .expense {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #e5e7eb;
+      padding: 13px 0;
+      gap: 10px;
+    }
+
+    .expense:last-child {
+      border-bottom: none;
+    }
+
+    .expense-title {
+      font-weight: bold;
+    }
+
+    .expense-meta {
+      color: #64748b;
+      font-size: 13px;
+      margin-top: 4px;
+    }
+
+    .expense-amount {
+      color: #dc2626;
+      font-weight: bold;
+      white-space: nowrap;
+    }
+
+    .delete-btn {
+      width: auto;
+      background: #fee2e2;
+      color: #b91c1c;
+      padding: 7px 10px;
+      margin: 0;
+    }
+
+    .month-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 10px 0;
+    }
+
+    .month-name {
+      width: 100px;
+    }
+
+    .bar-container {
+      flex: 1;
+      background: #e5e7eb;
+      height: 18px;
+      border-radius: 20px;
+      overflow: hidden;
+    }
+
+    .bar {
+      height: 100%;
+      background: #2563eb;
+      border-radius: 20px;
+    }
+
+    .month-total {
+      width: 110px;
+      text-align: right;
+      font-weight: bold;
+    }
+
+    .status {
+      margin-top: 10px;
+      color: #475569;
+      font-size: 14px;
+    }
+
+    .empty {
+      color: #64748b;
+      text-align: center;
+      padding: 20px;
+    }
+
+    @media (max-width: 700px) {
+      .dashboard,
+      .row {
+        grid-template-columns: 1fr;
+      }
+
+      .expense {
+        align-items: flex-start;
+      }
+
+      .month-row {
+        gap: 5px;
+      }
+
+      .month-name {
+        width: 75px;
+        font-size: 13px;
+      }
+
+      .month-total {
+        width: 90px;
+        font-size: 13px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <h1>Voice Expense Tracker</h1>
+    <p>Speak your purchase and track your monthly expenses</p>
+  </header>
+
+  <main class="container">
+
+    <section class="card">
+      <h2>Summary</h2>
+
+      <div class="row">
+        <div>
+          <label for="selectedMonth">Select Month</label>
+          <input type="month" id="selectedMonth">
+        </div>
+
+        <div>
+          <label for="currency">Currency</label>
+          <select id="currency">
+            <option value="USD">USD - Dollar</option>
+            <option value="INR">INR - Rupee</option>
+            <option value="EUR">EUR - Euro</option>
+            <option value="GBP">GBP - Pound</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="dashboard" style="margin-top: 20px;">
+        <div class="stat">
+          <h3>Selected Month</h3>
+          <strong id="monthlyTotal">0</strong>
+        </div>
+
+        <div class="stat">
+          <h3>Current Year</h3>
+          <strong id="yearlyTotal">0</strong>
+        </div>
+
+        <div class="stat">
+          <h3>Total Records</h3>
+          <strong id="recordCount">0</strong>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Add Expense</h2>
+
+      <label for="speechText">What did you buy?</label>
+      <textarea
+        id="speechText"
+        placeholder="Example: I spent 450 on groceries"
+      ></textarea>
+
+      <button class="voice-btn" id="voiceButton">
+        🎤 Speak Expense
+      </button>
+
+      <div id="speechStatus" class="status">
+        You can say something like: “I spent 20 dollars on lunch”
+      </div>
+
+      <div class="row">
+        <div>
+          <label for="amount">Amount</label>
+          <input type="number" id="amount" step="0.01" placeholder="Enter amount">
+        </div>
+
+        <div>
+          <label for="expenseDate">Date</label>
+          <input type="date" id="expenseDate">
+        </div>
+      </div>
+
+      <label for="category">Category</label>
+      <select id="category">
+        <option value="Food">Food</option>
+        <option value="Groceries">Groceries</option>
+        <option value="Transport">Transport</option>
+        <option value="Shopping">Shopping</option>
+        <option value="Bills">Bills</option>
+        <option value="Rent">Rent</option>
+        <option value="Health">Health</option>
+        <option value="Education">Education</option>
+        <option value="Entertainment">Entertainment</option>
+        <option value="Travel">Travel</option>
+        <option value="Other">Other</option>
+      </select>
+
+      <label for="description">Description</label>
+      <input
+        type="text"
+        id="description"
+        placeholder="Example: Lunch at restaurant"
+      >
+
+      <button class="save-btn" id="saveButton">
+        Save Expense
+      </button>
+    </section>
+
+    <section class="card">
+      <h2>Monthly Expenses</h2>
+      <div id="expenseList"></div>
+    </section>
+
+    <section class="card">
+      <h2>Yearly Report</h2>
+      <div id="yearlyReport"></div>
+    </section>
+
+  </main>
+
+  <script>
+    const STORAGE_KEY = "voice_expenses";
+
+    let expenses = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+
+    const speechText = document.getElementById("speechText");
+    const amountInput = document.getElementById("amount");
+    const categoryInput = document.getElementById("category");
+    const descriptionInput = document.getElementById("description");
+    const expenseDateInput = document.getElementById("expenseDate");
+    const selectedMonthInput = document.getElementById("selectedMonth");
+    const currencyInput = document.getElementById("currency");
+    const speechStatus = document.getElementById("speechStatus");
+
+    const today = new Date();
+
+    function localDateString(date) {
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, "0");
+      const day = String(date.getDate()).padStart(2, "0");
+      return `${year}-${month}-${day}`;
+    }
+
+    function monthString(date) {
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, "0");
+      return `${year}-${month}`;
+    }
+
+    expenseDateInput.value = localDateString(today);
+    selectedMonthInput.value = monthString(today);
+
+    currencyInput.value = localStorage.getItem("expense_currency") || "USD";
+
+    function saveData() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(expenses));
+      localStorage.setItem("expense_currency", currencyInput.value);
+    }
+
+    function formatMoney(value) {
+      return new Intl.NumberFormat(undefined, {
+        style: "currency",
+        currency: currencyInput.value
+      }).format(value);
+    }
+
+    function detectCategory(text) {
+      const lowerText = text.toLowerCase();
+
+      const categories = {
+        Food: [
+          "food", "lunch", "dinner", "breakfast",
+          "restaurant", "coffee", "snack", "pizza"
+        ],
+        Groceries: [
+          "grocery", "groceries", "supermarket", "vegetables",
+          "vegetable", "milk", "bread"
+        ],
+        Transport: [
+          "bus", "taxi", "uber", "train", "fuel",
+          "petrol", "gas", "transport", "car"
+        ],
+        Shopping: [
+          "shopping", "clothes", "shoes", "shirt",
+          "dress", "purchase"
+        ],
+        Bills: [
+          "bill", "electricity", "internet",
+          "water", "phone", "mobile"
+        ],
+        Rent: ["rent", "house rent"],
+        Health: [
+          "doctor", "medicine", "hospital",
+          "health", "pharmacy"
+        ],
+        Education: [
+          "book", "course", "school",
+          "college", "education"
+        ],
+        Entertainment: [
+          "movie", "cinema", "game",
+          "netflix", "entertainment"
+        ],
+        Travel: [
+          "hotel", "flight", "travel",
+          "trip", "vacation"
+        ]
+      };
+
+      for (const category in categories) {
+        if (categories[category].some(word => lowerText.includes(word))) {
+          return category;
+        }
+      }
+
+      return "Other";
+    }
+
+    function wordsToNumber(text) {
+      const numberWords = {
+        zero: 0,
+        one: 1,
+        two: 2,
+        three: 3,
+        four: 4,
+        five: 5,
+        six: 6,
+        seven: 7,
+        eight: 8,
+        nine: 9,
+        ten: 10,
+        eleven: 11,
+        twelve: 12,
+        thirteen: 13,
+        fourteen: 14,
+        fifteen: 15,
+        sixteen: 16,
+        seventeen: 17,
+        eighteen: 18,
+        nineteen: 19,
+        twenty: 20,
+        thirty: 30,
+        forty: 40,
+        fifty: 50,
+        sixty: 60,
+        seventy: 70,
+        eighty: 80,
+        ninety: 90
+      };
+
+      const tokens = text
+        .toLowerCase()
+        .replace(/-/g, " ")
+        .split(/\s+/);
+
+      for (let i = 0; i < tokens.length; i++) {
+        if (!(tokens[i] in numberWords)) continue;
+
+        let total = 0;
+        let current = 0;
+        let found = false;
+
+        for (let j = i; j < tokens.length; j++) {
+          const word = tokens[j];
+
+          if (word === "and") continue;
+
+          if (word in numberWords) {
+            current += numberWords[word];
+            found = true;
+          } else if (word === "hundred") {
+            current *= 100;
+          } else if (word === "thousand") {
+            total += current * 1000;
+            current = 0;
+          } else {
+            break;
+          }
+        }
+
+        if (found) {
+          return total + current;
+        }
+      }
+
+      return null;
+    }
+
+    function extractAmount(text) {
+      const numericMatches = [
+        ...text.matchAll(/(?:[$€£₹]\s*)?(\d+(?:[.,]\d{1,2})?)/g)
+      ];
+
+      if (numericMatches.length > 0) {
+        const lastMatch = numericMatches[numericMatches.length - 1][1];
+        return parseFloat(lastMatch.replace(",", "."));
+      }
+
+      return wordsToNumber(text);
+    }
+
+    function parseSpeech(text) {
+      const amount = extractAmount(text);
+      const category = detectCategory(text);
+
+      if (amount !== null && !isNaN(amount)) {
+        amountInput.value = amount.toFixed(2);
+      }
+
+      categoryInput.value = category;
+      descriptionInput.value = text;
+    }
+
+    function render() {
+      const selectedMonth = selectedMonthInput.value;
+      const selectedYear = selectedMonth.substring(0, 4);
+
+      const monthExpenses = expenses
+        .filter(expense => expense.date.startsWith(selectedMonth))
+        .sort((a, b) => b.date.localeCompare(a.date));
+
+      const yearExpenses = expenses.filter(expense =>
+        expense.date.startsWith(selectedYear)
+      );
+
+      const monthlyTotal = monthExpenses.reduce(
+        (sum, expense) => sum + expense.amount,
+        0
+      );
+
+      const yearlyTotal = yearExpenses.reduce(
+        (sum, expense) => sum + expense.amount,
+        0
+      );
+
+      document.getElementById("monthlyTotal").textContent =
+        formatMoney(monthlyTotal);
+
+      document.getElementById("yearlyTotal").textContent =
+        formatMoney(yearlyTotal);
+
+      document.getElementById("recordCount").textContent =
+        expenses.length;
+
+      const list = document.getElementById("expenseList");
+
+      if (monthExpenses.length === 0) {
+        list.innerHTML = `
+          <div class="empty">
+            No expenses recorded for this month.
+          </div>
+        `;
+      } else {
+        list.innerHTML = monthExpenses.map(expense => `
+          <div class="expense">
+            <div>
+              <div class="expense-title">
+                ${escapeHTML(expense.description || expense.category)}
+              </div>
+              <div class="expense-meta">
+                ${expense.date} • ${expense.category}
+              </div>
+            </div>
+
+            <div class="expense-amount">
+              ${formatMoney(expense.amount)}
+            </div>
+
+            <button class="delete-btn" onclick="deleteExpense('${expense.id}')">
+              Delete
+            </button>
+          </div>
+        `).join("");
+      }
+
+      renderYearlyReport(selectedYear);
+    }
+
+    function renderYearlyReport(year) {
+      const report = document.getElementById("yearlyReport");
+
+      const monthlyTotals = Array.from({ length: 12 }, (_, index) => {
+        const month = String(index + 1).padStart(2, "0");
+        const key = `${year}-${month}`;
+
+        return expenses
+          .filter(expense => expense.date.startsWith(key))
+          .reduce((sum, expense) => sum + expense.amount, 0);
+      });
+
+      const maxTotal = Math.max(...monthlyTotals, 1);
+
+      report.innerHTML = monthlyTotals.map((total, index) => {
+        const monthName = new Date(
+          Number(year),
+          index,
+          1
+        ).toLocaleString(undefined, { month: "short" });
+
+        const width = (total / maxTotal) * 100;
+
+        return `
+          <div class="month-row">
+            <div class="month-name">${monthName}</div>
+
+            <div class="bar-container">
+              <div class="bar" style="width: ${width}%"></div>
+            </div>
+
+            <div class="month-total">
+              ${formatMoney(total)}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function escapeHTML(value) {
+      return String(value)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    function deleteExpense(id) {
+      expenses = expenses.filter(expense => expense.id !== id);
+      saveData();
+      render();
+    }
+
+    document.getElementById("saveButton").addEventListener("click", () => {
+      const amount = parseFloat(amountInput.value);
+      const category = categoryInput.value;
+      const description = descriptionInput.value.trim();
+      const date = expenseDateInput.value;
+
+      if (!amount || amount <= 0) {
+        alert("Please enter a valid amount.");
+        return;
+      }
+
+      if (!date) {
+        alert("Please select a date.");
+        return;
+      }
+
+      expenses.push({
+        id: Date.now().toString(),
+        amount,
+        category,
+        description: description || category,
+        date
+      });
+
+      saveData();
+
+      speechText.value = "";
+      amountInput.value = "";
+      descriptionInput.value = "";
+      categoryInput.value = "Food";
+
+      render();
+
+      speechStatus.textContent = "Expense saved successfully.";
+    });
+
+    selectedMonthInput.addEventListener("change", render);
+
+    currencyInput.addEventListener("change", () => {
+      saveData();
+      render();
+    });
+
+    const SpeechRecognition =
+      window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    const voiceButton = document.getElementById("voiceButton");
+
+    if (!SpeechRecognition) {
+      voiceButton.disabled = true;
+      voiceButton.textContent = "Speech recognition is not supported";
+      speechStatus.textContent =
+        "Please open this app in Google Chrome or Microsoft Edge.";
+    } else {
+      const recognition = new SpeechRecognition();
+
+      recognition.lang = "en-US";
+      recognition.interimResults = false;
+      recognition.continuous = false;
+
+      voiceButton.addEventListener("click", () => {
+        recognition.start();
+        speechStatus.textContent = "Listening... Please speak your expense.";
+        voiceButton.textContent = "Listening...";
+      });
+
+      recognition.onresult = event => {
+        const transcript = event.results[0][0].transcript;
+
+        speechText.value = transcript;
+        parseSpeech(transcript);
+
+        speechStatus.textContent =
+          "Expense details detected. Check them and press Save Expense.";
+      };
+
+      recognition.onerror = event => {
+        speechStatus.textContent =
+          "Could not hear you. Please allow microphone access and try again.";
+
+        console.error(event.error);
+      };
+
+      recognition.onend = () => {
+        voiceButton.textContent = "🎤 Speak Expense";
+      };
+    }
+
+    render();
+  </script>
+</body>
+</html>
