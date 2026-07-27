@@ -8,7 +8,9 @@ import {
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
-  withSpring,
+  withRepeat,
+  withTiming,
+  Easing,
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -96,17 +98,26 @@ export default function BottomTabNavigator() {
             />
           </TouchableOpacity>
 
-          {/* Center Floating Mic Button */}
+          {/* Center Floating Gemini RGB Mic Button */}
           <View style={styles.micWrapper}>
             <TouchableOpacity activeOpacity={0.85} onPress={onMicPress}>
-              <LinearGradient
-                colors={[colors.primary, colors.primaryDark]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.micButton}
-              >
-                <Ionicons name="mic" size={26} color="#fff" />
-              </LinearGradient>
+              <View style={styles.micRingBorder}>
+                <LinearGradient
+                  colors={['#00F5D4', '#7C3AED', '#EC4899', '#3B82F6', '#F59E0B']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.micGradientBorder}
+                >
+                  <LinearGradient
+                    colors={[colors.primary, colors.primaryDark]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.micButton}
+                  >
+                    <Ionicons name="mic" size={26} color="#fff" />
+                  </LinearGradient>
+                </LinearGradient>
+              </View>
             </TouchableOpacity>
           </View>
 
@@ -199,14 +210,21 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginTop: -28,
   },
+  micRingBorder: {
+    borderRadius: 31,
+    padding: 2,
+    backgroundColor: colors.bg,
+    ...shadows.glow,
+  },
+  micGradientBorder: {
+    borderRadius: 30,
+    padding: 2,
+  },
   micButton: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 3,
-    borderColor: colors.bg,
-    ...shadows.glow,
   },
 });

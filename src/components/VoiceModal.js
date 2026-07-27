@@ -12,71 +12,61 @@ import {
 import Animated, {
   FadeIn,
   BounceIn,
+  useSharedValue,
+  useAnimatedStyle,
+  withRepeat,
+  withTiming,
+  withSpring,
+  withSequence,
+  Easing,
+  interpolate,
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useSpeechRecognitionEvent, ExpoSpeechRecognitionModule } from 'expo-speech-recognition';
 import { colors, shadows } from '../constants/colors';
+import TroubleshootingModal from './TroubleshootingModal';
 
 function parseExpenseFromText(text) {
   if (!text) return { title: 'Expense', amount: 0, category: 'Other', rawText: '' };
   const lower = text.toLowerCase().trim();
 
-  // Extract digits for amount
+  // 1. Extract amount from numbers
+  let amount = null;
   const amountMatch = lower.match(/(\d[\d,]*)\s*(rs|rupees|rupay|rupe|pkr)?/i);
-  const amount = amountMatch ? parseFloat(amountMatch[1].replace(/,/g, '')) : null;
+  if (amountMatch) {
+    amount = parseFloat(amountMatch[1].replace(/,/g, ''));
+  }
 
+  // 2. Extract clean title
   let title = 'Expense';
   if (amountMatch) {
     const after = text.substring(amountMatch.index + amountMatch[0].length).trim();
-    const cleaned = after.replace(/^(rs|rupees|rupay|rupe|pkr|ka|ki|ke|ko|for|on|par)\s*/i, '').trim();
-    if (cleaned.length > 0) {
-      title = cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+    const cleanedAfter = after.replace(/^(rs|rupees|rupay|rupe|pkr|ka|ki|ke|ko|for|on|par|in|at)\s*/i, '').trim();
+    if (cleanedAfter.length > 0) {
+      title = cleanedAfter;
     } else {
       const before = text.substring(0, amountMatch.index).trim();
-      const cleanedBefore = before.replace(/(rs|rupees|rupay|rupe|pkr|ka|ki|ke|ko|for|on|par)\s*$/i, '').trim();
+      const cleanedBefore = before.replace(/(rs|rupees|rupay|rupe|pkr|ka|ki|ke|ko|for|on|par|in|at)\s*$/i, '').trim();
       title = cleanedBefore.length > 0 ? cleanedBefore : 'Expense';
-      title = title.charAt(0).toUpperCase() + title.slice(1);
     }
   } else {
-    title = text.trim().charAt(0).toUpperCase() + text.trim().slice(1);
+    title = text.trim();
   }
 
-  // Urdu, Hindi, Roman Urdu, and English Category Keywords
+  title = title.charAt(0).toUpperCase() + title.slice(1);
+
+  // 3. Match categories
   const categoryKeywords = {
-    Food: [
-      'food', 'eat', 'lunch', 'dinner', 'breakfast', 'restaurant', 'pizza', 'burger',
-      'biryani', 'tea', 'chai', 'coffee', 'kfc', 'cafe', 'khana', 'roti', 'samosa',
-      'mithai', 'nashta', 'salan', 'juice', 'cold drink', 'water'
-    ],
-    Transport: [
-      'transport', 'fuel', 'petrol', 'diesel', 'cab', 'uber', 'careem', 'indrive',
-      'taxi', 'bus', 'train', 'auto', 'ride', 'rickshaw', 'rikshaw', 'kiraya', 'fare', 'bik'
-    ],
-    Shopping: [
-      'shopping', 'cloth', 'kapde', 'kapray', 'dress', 'shoe', 'joota', 'gadget',
-      'mobile', 'watch', 'shirt', 'pant', 'clothes', 'suit'
-    ],
-    Bills: [
-      'bill', 'electricity', 'water', 'gas', 'internet', 'phone', 'utility', 'wifi',
-      'recharge', 'bijli', 'paani', 'panay', 'load'
-    ],
-    Entertainment: [
-      'movie', 'cinema', 'game', 'concert', 'netflix', 'music', 'gaming', 'match', 'film', 'fun'
-    ],
-    Health: [
-      'medicine', 'doctor', 'hospital', 'clinic', 'health', 'checkup', 'pharmacy',
-      'tabs', 'dawa', 'dawae', 'sehat', 'tablet'
-    ],
-    Education: [
-      'fee', 'fees', 'school', 'college', 'university', 'course', 'book', 'stationery',
-      'tuition', 'tution', 'copy', 'kitab', 'kitaab', 'pen'
-    ],
-    Grocery: [
-      'grocery', 'vegetable', 'subzi', 'sabzi', 'fruit', 'phool', 'meat', 'gosht',
-      'chicken', 'mutton', 'store', 'mart', 'supermarket', 'sauda', 'soda', 'rashan', 'ration'
-    ],
+    Food: ['food', 'eat', 'lunch', 'dinner', 'breakfast', 'restaurant', 'pizza', 'burger', 'biryani', 'tea', 'chai', 'coffee', 'kfc', 'cafe', 'khana', 'roti', 'samosa', 'mithai', 'nashta', 'salan', 'juice', 'cold drink', 'water', 'snack'],
+    Transport: ['transport', 'fuel', 'petrol', 'diesel', 'cab', 'uber', 'careem', 'indrive', 'taxi', 'bus', 'train', 'auto', 'ride', 'rickshaw', 'rikshaw', 'kiraya', 'fare', 'bike', 'travel'],
+    Shopping: ['shopping', 'cloth', 'kapde', 'kapray', 'dress', 'shoe', 'joota', 'gadget', 'mobile', 'watch', 'shirt', 'pant', 'clothes', 'suit', 'buy'],
+    Bills: ['bill', 'electricity', 'water', 'gas', 'internet', 'phone', 'utility', 'wifi', 'recharge', 'bijli', 'paani', 'panay', 'load', 'light'],
+    Entertainment: ['movie', 'cinema', 'game', 'concert', 'netflix', 'music', 'gaming', 'match', 'film', 'fun', 'party'],
+    Health: ['medicine', 'doctor', 'hospital', 'clinic', 'health', 'checkup', 'pharmacy', 'tabs', 'dawa', 'dawae', 'sehat', 'tablet'],
+    Education: ['fee', 'fees', 'school', 'college', 'university', 'course', 'book', 'stationery', 'tuition', 'tution', 'copy', 'kitab', 'kitaab', 'pen'],
+    Grocery: ['grocery', 'vegetable', 'subzi', 'sabzi', 'fruit', 'phool', 'meat', 'gosht', 'chicken', 'mutton', 'store', 'mart', 'supermarket', 'sauda', 'soda', 'rashan', 'ration', 'milk', 'doodh', 'bread'],
   };
 
   let category = 'Other';
@@ -88,7 +78,7 @@ function parseExpenseFromText(text) {
   }
 
   return {
-    title: title.length > 40 ? title.substring(0, 40) : title,
+    title: title.length > 35 ? title.substring(0, 35) : title,
     amount: amount || 0,
     category,
     rawText: text,
@@ -101,13 +91,56 @@ export default function VoiceModal({ visible, onClose, onExpenseParsed }) {
   const [step, setStep] = useState('listening'); // 'listening' | 'confirm'
   const [isListening, setIsListening] = useState(false);
   const [speechStatus, setSpeechStatus] = useState('Tap mic to speak your expense');
+  const [useRgbTheme, setUseRgbTheme] = useState(true);
+  const [showTroubleshoot, setShowTroubleshoot] = useState(false);
 
   const webRecognitionRef = useRef(null);
+  const startTimeoutRef = useRef(null);
 
-  // Native Speech Event Listeners
+  // Gemini Animated RGB Shared Values
+  const rotation = useSharedValue(0);
+  const volumeLevel = useSharedValue(0.2);
+  const pulseScale = useSharedValue(1);
+
+  // Equalizer bar heights
+  const bar1 = useSharedValue(8);
+  const bar2 = useSharedValue(16);
+  const bar3 = useSharedValue(24);
+  const bar4 = useSharedValue(12);
+  const bar5 = useSharedValue(18);
+
+  useEffect(() => {
+    // Start continuous rotation for RGB lighting
+    rotation.value = withRepeat(
+      withTiming(360, { duration: 5000, easing: Easing.linear }),
+      -1,
+      false
+    );
+  }, []);
+
+  // Native Speech Recognition Event Handlers
   useSpeechRecognitionEvent('start', () => {
     setIsListening(true);
     setSpeechStatus('Listening... Speak your expense');
+    if (startTimeoutRef.current) clearTimeout(startTimeoutRef.current);
+  });
+
+  useSpeechRecognitionEvent('speechstart', () => {
+    setSpeechStatus('Speaking detected... Listening');
+  });
+
+  useSpeechRecognitionEvent('volumechange', (event) => {
+    const rawVal = event?.value ?? 0;
+    // Normalize volume to 0.1 - 1.0 range
+    const norm = Math.min(Math.max((rawVal + 20) / 30, 0.1), 1.0);
+    volumeLevel.value = withSpring(norm, { damping: 10, stiffness: 120 });
+
+    // Dynamic wave animation for equalizer bars
+    bar1.value = withSpring(8 + norm * 24, { damping: 8 });
+    bar2.value = withSpring(14 + norm * 34, { damping: 6 });
+    bar3.value = withSpring(20 + norm * 40, { damping: 5 });
+    bar4.value = withSpring(12 + norm * 30, { damping: 7 });
+    bar5.value = withSpring(16 + norm * 26, { damping: 8 });
   });
 
   useSpeechRecognitionEvent('result', (event) => {
@@ -119,12 +152,14 @@ export default function VoiceModal({ visible, onClose, onExpenseParsed }) {
   });
 
   useSpeechRecognitionEvent('error', (event) => {
-    console.log('Speech recognition error:', event?.error, event?.message);
+    console.log('Speech recognition error event:', event?.error, event?.message);
     setIsListening(false);
+    if (startTimeoutRef.current) clearTimeout(startTimeoutRef.current);
+
     if (event?.error === 'no-match') {
       setSpeechStatus('Could not hear clearly. Tap mic to try again.');
-    } else if (event?.error === 'not-allowed') {
-      setSpeechStatus('Microphone permission required. Tap mic or type below.');
+    } else if (event?.error === 'not-allowed' || event?.error === 'service-not-allowed') {
+      setSpeechStatus('Mic permission missing. Tap "?" icon to fix.');
     } else {
       setSpeechStatus('Tap mic to speak or type expense below');
     }
@@ -132,6 +167,7 @@ export default function VoiceModal({ visible, onClose, onExpenseParsed }) {
 
   useSpeechRecognitionEvent('end', () => {
     setIsListening(false);
+    if (startTimeoutRef.current) clearTimeout(startTimeoutRef.current);
   });
 
   useEffect(() => {
@@ -139,52 +175,75 @@ export default function VoiceModal({ visible, onClose, onExpenseParsed }) {
       setStep('listening');
       setManualText('');
       setParsedExpense(null);
-      setSpeechStatus('Tap mic to speak (e.g. "500 rs biryani")');
-      startVoiceRecognition();
+      setSpeechStatus('Initializing voice listener...');
+
+      // Delay start by 250ms so modal entrance animation doesn't lag
+      const timer = setTimeout(() => {
+        startVoiceRecognition();
+      }, 250);
+
+      return () => clearTimeout(timer);
     } else {
       stopVoiceRecognition();
     }
-
-    return () => {
-      stopVoiceRecognition();
-    };
   }, [visible]);
 
   const startVoiceRecognition = async () => {
-    setIsListening(true);
-    setSpeechStatus('Listening... Speak now');
+    stopVoiceRecognition();
 
-    // 1. Native Expo Speech Recognition
+    try {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    } catch (e) {}
+
+    setIsListening(true);
+    setSpeechStatus('Listening... Speak now (e.g. "500 rs biryani")');
+
+    // Watchdog safety timeout (3.5 sec) to prevent hanging if native engine fails
+    if (startTimeoutRef.current) clearTimeout(startTimeoutRef.current);
+    startTimeoutRef.current = setTimeout(() => {
+      if (isListening && !manualText) {
+        setSpeechStatus('Listening active. Speak now or tap mic to restart.');
+      }
+    }, 3500);
+
+    // 1. Check Native Expo Speech Recognition
     if (ExpoSpeechRecognitionModule) {
       try {
-        const perm = await ExpoSpeechRecognitionModule.requestPermissionsAsync().catch(() => ({ granted: false }));
-        if (perm.granted) {
-          try {
-            await ExpoSpeechRecognitionModule.start({
-              lang: 'en-US',
-              interimResults: true,
-              maxAlternatives: 1,
-            });
-            return;
-          } catch (e1) {
-            // Fallback without lang parameter if locale is different
-            await ExpoSpeechRecognitionModule.start({
-              interimResults: true,
-            }).catch(() => {});
+        const isAvailable = await ExpoSpeechRecognitionModule.isRecognitionAvailable().catch(() => false);
+        if (isAvailable) {
+          const perm = await ExpoSpeechRecognitionModule.requestPermissionsAsync().catch(() => ({ granted: false }));
+          if (perm.granted) {
+            try {
+              await ExpoSpeechRecognitionModule.start({
+                lang: 'en-US',
+                interimResults: true,
+                maxAlternatives: 1,
+                addsPunctuation: false,
+              });
+              return;
+            } catch (startErr) {
+              // Try fallback without specifying language
+              try {
+                await ExpoSpeechRecognitionModule.start({
+                  interimResults: true,
+                });
+                return;
+              } catch (fallbackErr) {
+                console.log('ExpoSpeechRecognitionModule start fallback error:', fallbackErr);
+              }
+            }
+          } else {
+            setIsListening(false);
+            setSpeechStatus('Microphone permission required. Tap "?" for help.');
             return;
           }
-        } else {
-          setIsListening(false);
-          setSpeechStatus('Microphone permission denied. Type below.');
-          return;
         }
-      } catch (e) {
-        console.log('Native speech recognition start error:', e);
-        setIsListening(false);
+      } catch (nativeErr) {
+        console.log('Native speech recognition check error:', nativeErr);
       }
     }
 
-    // 2. Web Speech API (Browser)
+    // 2. Fallback to Web Speech API
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
       const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (SpeechRecognition) {
@@ -204,7 +263,8 @@ export default function VoiceModal({ visible, onClose, onExpenseParsed }) {
             }
           };
 
-          rec.onerror = () => {
+          rec.onerror = (err) => {
+            console.log('Web speech error:', err);
             setIsListening(false);
             setSpeechStatus('Speak or type your expense below');
           };
@@ -216,16 +276,20 @@ export default function VoiceModal({ visible, onClose, onExpenseParsed }) {
           rec.start();
           webRecognitionRef.current = rec;
           return;
-        } catch (e) {}
+        } catch (webErr) {
+          console.log('Web speech start error:', webErr);
+        }
       }
     }
 
+    // If native speech engine isn't available
     setIsListening(false);
     setSpeechStatus('Type your expense (e.g. "500 rupees biryani")');
   };
 
   const stopVoiceRecognition = () => {
     setIsListening(false);
+    if (startTimeoutRef.current) clearTimeout(startTimeoutRef.current);
 
     if (ExpoSpeechRecognitionModule) {
       try {
@@ -243,7 +307,7 @@ export default function VoiceModal({ visible, onClose, onExpenseParsed }) {
   const toggleListening = () => {
     if (isListening) {
       stopVoiceRecognition();
-      setSpeechStatus('Stopped listening. Tap mic or type below.');
+      setSpeechStatus('Stopped listening. Tap mic to speak again.');
     } else {
       startVoiceRecognition();
     }
@@ -281,111 +345,200 @@ export default function VoiceModal({ visible, onClose, onExpenseParsed }) {
     startVoiceRecognition();
   };
 
+  // Gemini Animated RGB Border Style
+  const animatedRgbStyle = useAnimatedStyle(() => {
+    return {
+      transform: [{ rotate: `${rotation.value}deg` }],
+      opacity: isListening ? interpolate(volumeLevel.value, [0.1, 1], [0.8, 1]) : 0.3,
+    };
+  });
+
+  const animatedEqualizer1 = useAnimatedStyle(() => ({ height: bar1.value }));
+  const animatedEqualizer2 = useAnimatedStyle(() => ({ height: bar2.value }));
+  const animatedEqualizer3 = useAnimatedStyle(() => ({ height: bar3.value }));
+  const animatedEqualizer4 = useAnimatedStyle(() => ({ height: bar4.value }));
+  const animatedEqualizer5 = useAnimatedStyle(() => ({ height: bar5.value }));
+
+  // Color palettes
+  const rgbGradientColors = ['#00F5D4', '#7C3AED', '#EC4899', '#3B82F6', '#F59E0B', '#06D6A0', '#00F5D4'];
+  const themeGradientColors = [colors.primary, colors.secondary, colors.accent, colors.primaryLight, colors.primary];
+
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
-    >
-      <View style={styles.overlay}>
-        <Animated.View entering={FadeIn.duration(200)} style={styles.container}>
-          <LinearGradient
-            colors={[colors.bgCard, colors.bgLight]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.gradient}
-          >
-            {step === 'listening' && (
-              <View style={styles.content}>
-                <TouchableOpacity activeOpacity={0.8} onPress={toggleListening} style={styles.micCircle}>
-                  <LinearGradient
-                    colors={isListening ? [colors.primary, colors.primaryDark] : ['#4B5563', '#374151']}
-                    style={styles.micGradient}
-                  >
-                    <Ionicons name={isListening ? "mic" : "mic-outline"} size={32} color="#fff" />
-                  </LinearGradient>
-                </TouchableOpacity>
+    <>
+      <Modal
+        visible={visible}
+        transparent
+        animationType="fade"
+        onRequestClose={onClose}
+      >
+        <View style={styles.overlay}>
+          <Animated.View entering={FadeIn.duration(200)} style={styles.container}>
 
-                <Text style={styles.statusTitle}>
-                  {isListening ? 'Listening...' : 'Voice Expense'}
-                </Text>
-                <Text style={styles.hint}>{speechStatus}</Text>
-
-                <TextInput
-                  style={styles.textInput}
-                  placeholder='e.g. "500 rupay biryani" or "1200 petrol"'
-                  placeholderTextColor={colors.textMuted}
-                  value={manualText}
-                  onChangeText={setManualText}
+            {/* Gemini Dynamic RGB Lighting Border Container */}
+            <View style={styles.rgbBorderWrapper}>
+              <Animated.View style={[styles.rgbGradientBackground, animatedRgbStyle]}>
+                <LinearGradient
+                  colors={useRgbTheme ? rgbGradientColors : themeGradientColors}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.fullGradient}
                 />
+              </Animated.View>
 
-                <View style={styles.confirmActions}>
-                  <TouchableOpacity style={styles.cancelBtn} onPress={onClose}>
-                    <Text style={styles.cancelText}>Cancel</Text>
+              {/* Inner Card */}
+              <LinearGradient
+                colors={[colors.bgCard, colors.bgLight]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.cardGradient}
+              >
+                {/* Header Toolbar */}
+                <View style={styles.topToolbar}>
+                  <TouchableOpacity
+                    style={styles.rgbToggleBtn}
+                    onPress={() => setUseRgbTheme(!useRgbTheme)}
+                  >
+                    <Ionicons
+                      name="color-palette"
+                      size={15}
+                      color={useRgbTheme ? '#00F5D4' : colors.primaryLight}
+                    />
+                    <Text style={[styles.rgbToggleText, { color: useRgbTheme ? '#00F5D4' : colors.primaryLight }]}>
+                      {useRgbTheme ? 'Gemini RGB' : 'App Theme'}
+                    </Text>
                   </TouchableOpacity>
-                  <TouchableOpacity style={styles.addBtn} onPress={handleSubmit}>
-                    <LinearGradient
-                      colors={[colors.primary, colors.primaryDark]}
-                      style={styles.addBtnGrad}
-                    >
-                      <Ionicons name="flash" size={18} color="#fff" />
-                      <Text style={styles.addText}>Parse Expense</Text>
-                    </LinearGradient>
+
+                  <TouchableOpacity
+                    style={styles.helpBtn}
+                    onPress={() => setShowTroubleshoot(true)}
+                  >
+                    <Ionicons name="help-circle-outline" size={20} color={colors.textSecondary} />
+                    <Text style={styles.helpText}>Fix Mic</Text>
                   </TouchableOpacity>
                 </View>
-              </View>
-            )}
 
-            {step === 'confirm' && parsedExpense && (
-              <View style={styles.content}>
-                <Animated.View entering={BounceIn.springify().damping(12)}>
-                  <Ionicons name="checkmark-circle" size={50} color={colors.secondary} />
-                </Animated.View>
-                <Text style={styles.confirmTitle}>Confirm Expense</Text>
+                {step === 'listening' && (
+                  <View style={styles.content}>
+                    {/* Gemini Glowing Mic Button */}
+                    <TouchableOpacity activeOpacity={0.8} onPress={toggleListening} style={styles.micTouchable}>
+                      <View style={styles.micOuterCircle}>
+                        <Animated.View style={[styles.micRgbGlow, animatedRgbStyle]}>
+                          <LinearGradient
+                            colors={useRgbTheme ? rgbGradientColors : themeGradientColors}
+                            style={styles.fullGradient}
+                          />
+                        </Animated.View>
+                        <LinearGradient
+                          colors={isListening ? [colors.primary, colors.primaryDark] : ['#374151', '#1F2937']}
+                          style={styles.micInnerGradient}
+                        >
+                          <Ionicons name={isListening ? "mic" : "mic-outline"} size={34} color="#fff" />
+                        </LinearGradient>
+                      </View>
+                    </TouchableOpacity>
 
-                <Animated.View entering={BounceIn.springify()} style={styles.parsedCard}>
-                  <View style={styles.parsedRow}>
-                    <Text style={styles.parsedLabel}>Title</Text>
-                    <Text style={styles.parsedValue}>{parsedExpense.title}</Text>
-                  </View>
-                  <View style={styles.parsedRow}>
-                    <Text style={styles.parsedLabel}>Amount</Text>
-                    <Text style={styles.parsedAmount}>
-                      Rs {parsedExpense.amount.toLocaleString('en-PK')}
+                    {/* Gemini Audio Equalizer / Waveform */}
+                    {isListening && (
+                      <View style={styles.equalizerContainer}>
+                        <Animated.View style={[styles.eqBar, animatedEqualizer1, { backgroundColor: useRgbTheme ? '#00F5D4' : colors.primaryLight }]} />
+                        <Animated.View style={[styles.eqBar, animatedEqualizer2, { backgroundColor: useRgbTheme ? '#7C3AED' : colors.secondary }]} />
+                        <Animated.View style={[styles.eqBar, animatedEqualizer3, { backgroundColor: useRgbTheme ? '#EC4899' : colors.accent }]} />
+                        <Animated.View style={[styles.eqBar, animatedEqualizer4, { backgroundColor: useRgbTheme ? '#3B82F6' : colors.primaryLight }]} />
+                        <Animated.View style={[styles.eqBar, animatedEqualizer5, { backgroundColor: useRgbTheme ? '#F59E0B' : colors.secondary }]} />
+                      </View>
+                    )}
+
+                    <Text style={styles.statusTitle}>
+                      {isListening ? 'Gemini Voice Listening...' : 'Voice Expense Tracker'}
                     </Text>
-                  </View>
-                  <View style={styles.parsedRow}>
-                    <Text style={styles.parsedLabel}>Category</Text>
-                    <View style={[styles.categoryBadge, { backgroundColor: getCategoryColor(parsedExpense.category) + '25' }]}>
-                      <Text style={[styles.categoryText, { color: getCategoryColor(parsedExpense.category) }]}>
-                        {parsedExpense.category}
-                      </Text>
+                    <Text style={styles.hint}>{speechStatus}</Text>
+
+                    {/* Speech / Text Input */}
+                    <TextInput
+                      style={styles.textInput}
+                      placeholder='e.g. "500 rs biryani" or "1200 petrol"'
+                      placeholderTextColor={colors.textMuted}
+                      value={manualText}
+                      onChangeText={setManualText}
+                    />
+
+                    {/* Action Buttons */}
+                    <View style={styles.confirmActions}>
+                      <TouchableOpacity style={styles.cancelBtn} onPress={onClose}>
+                        <Text style={styles.cancelText}>Cancel</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity style={styles.addBtn} onPress={handleSubmit}>
+                        <LinearGradient
+                          colors={useRgbTheme ? ['#7C3AED', '#EC4899'] : [colors.primary, colors.primaryDark]}
+                          start={{ x: 0, y: 0 }}
+                          end={{ x: 1, y: 0 }}
+                          style={styles.addBtnGrad}
+                        >
+                          <Ionicons name="flash" size={18} color="#fff" />
+                          <Text style={styles.addText}>Parse Expense</Text>
+                        </LinearGradient>
+                      </TouchableOpacity>
                     </View>
                   </View>
-                </Animated.View>
+                )}
 
-                <View style={styles.confirmActions}>
-                  <TouchableOpacity style={styles.cancelBtn} onPress={restart}>
-                    <Ionicons name="create-outline" size={16} color={colors.textSecondary} />
-                    <Text style={styles.cancelText}>Edit</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity style={styles.addBtn} onPress={confirmExpense}>
-                    <LinearGradient
-                      colors={[colors.primary, colors.primaryDark]}
-                      style={styles.addBtnGrad}
-                    >
-                      <Ionicons name="wallet" size={18} color="#fff" />
-                      <Text style={styles.addText}>Save Expense</Text>
-                    </LinearGradient>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            )}
-          </LinearGradient>
-        </Animated.View>
-      </View>
-    </Modal>
+                {step === 'confirm' && parsedExpense && (
+                  <View style={styles.content}>
+                    <Animated.View entering={BounceIn.springify().damping(12)}>
+                      <Ionicons name="checkmark-circle" size={54} color={colors.secondary} />
+                    </Animated.View>
+                    <Text style={styles.confirmTitle}>Confirm Parsed Expense</Text>
+
+                    <Animated.View entering={BounceIn.springify()} style={styles.parsedCard}>
+                      <View style={styles.parsedRow}>
+                        <Text style={styles.parsedLabel}>Expense Title</Text>
+                        <Text style={styles.parsedValue}>{parsedExpense.title}</Text>
+                      </View>
+                      <View style={styles.parsedRow}>
+                        <Text style={styles.parsedLabel}>Amount</Text>
+                        <Text style={styles.parsedAmount}>
+                          Rs {parsedExpense.amount.toLocaleString('en-PK')}
+                        </Text>
+                      </View>
+                      <View style={styles.parsedRow}>
+                        <Text style={styles.parsedLabel}>Category</Text>
+                        <View style={[styles.categoryBadge, { backgroundColor: getCategoryColor(parsedExpense.category) + '25' }]}>
+                          <Text style={[styles.categoryText, { color: getCategoryColor(parsedExpense.category) }]}>
+                            {parsedExpense.category}
+                          </Text>
+                        </View>
+                      </View>
+                    </Animated.View>
+
+                    <View style={styles.confirmActions}>
+                      <TouchableOpacity style={styles.cancelBtn} onPress={restart}>
+                        <Ionicons name="create-outline" size={16} color={colors.textSecondary} />
+                        <Text style={styles.cancelText}>Re-speak</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity style={styles.addBtn} onPress={confirmExpense}>
+                        <LinearGradient
+                          colors={[colors.secondary, '#059669']}
+                          style={styles.addBtnGrad}
+                        >
+                          <Ionicons name="wallet" size={18} color="#fff" />
+                          <Text style={styles.addText}>Save Expense</Text>
+                        </LinearGradient>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                )}
+              </LinearGradient>
+            </View>
+          </Animated.View>
+        </View>
+      </Modal>
+
+      {/* Embedded Settings & Mic Troubleshooting Guide Modal */}
+      <TroubleshootingModal
+        visible={showTroubleshoot}
+        onClose={() => setShowTroubleshoot(false)}
+      />
+    </>
   );
 }
 
@@ -401,47 +554,128 @@ function getCategoryColor(category) {
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.75)',
+    backgroundColor: 'rgba(0, 0, 0, 0.82)',
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
   },
   container: {
     width: '100%',
-    maxWidth: 380,
-    borderRadius: 24,
+    maxWidth: 390,
+    borderRadius: 26,
+  },
+  rgbBorderWrapper: {
+    width: '100%',
+    borderRadius: 26,
+    padding: 2.5,
     overflow: 'hidden',
+    position: 'relative',
     ...shadows.glow,
   },
-  gradient: {
-    padding: 22,
-    borderWidth: 1,
-    borderColor: colors.glassBorder,
+  rgbGradientBackground: {
+    position: 'absolute',
+    top: '-100%',
+    left: '-100%',
+    right: '-100%',
+    bottom: '-100%',
+    width: '300%',
+    height: '300%',
+  },
+  fullGradient: {
+    flex: 1,
+  },
+  cardGradient: {
+    padding: 20,
     borderRadius: 24,
+    backgroundColor: colors.bgCard,
+  },
+  topToolbar: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  rgbToggleBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: colors.bgLight,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  rgbToggleText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  helpBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.bgLight,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  helpText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: colors.textSecondary,
   },
   content: {
     alignItems: 'center',
-    gap: 14,
+    gap: 12,
   },
-  micCircle: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
+  micTouchable: {
+    marginTop: 4,
+  },
+  micOuterCircle: {
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
     overflow: 'hidden',
+    padding: 3,
     ...shadows.glow,
   },
-  micGradient: {
-    flex: 1,
+  micRgbGlow: {
+    position: 'absolute',
+    width: '250%',
+    height: '250%',
+  },
+  micInnerGradient: {
+    width: 70,
+    height: 70,
+    borderRadius: 35,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  equalizerContainer: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+    gap: 5,
+    height: 44,
+    marginVertical: 4,
+  },
+  eqBar: {
+    width: 5,
+    borderRadius: 3,
+  },
   statusTitle: {
-    fontSize: 20,
+    fontSize: 19,
     fontWeight: '700',
     color: colors.text,
+    textAlign: 'center',
   },
   confirmTitle: {
-    fontSize: 20,
+    fontSize: 19,
     fontWeight: '700',
     color: colors.text,
   },
@@ -450,6 +684,7 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     textAlign: 'center',
     lineHeight: 16,
+    paddingHorizontal: 10,
   },
   textInput: {
     width: '100%',
@@ -518,6 +753,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     borderColor: colors.border,
+    backgroundColor: colors.bgLight,
   },
   cancelText: {
     color: colors.textSecondary,
