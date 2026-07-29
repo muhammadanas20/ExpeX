@@ -2,13 +2,29 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View,
   Text,
+  Modal,
+  TouchableOpacity,
+  TextInput,
+  Alert,
+  StyleSheet,
+  Platform,
+} from 'react-native';
+import Animated, {
+  useSharedValue,
   useAnimatedStyle,
   withRepeat,
   withTiming,
   Easing,
+  FadeIn,
+  BounceIn,
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
+import {
+  ExpoSpeechRecognitionModule,
+  useSpeechRecognitionEvent,
+} from 'expo-speech-recognition';
 import { colors, shadows } from '../constants/colors';
 import TroubleshootingModal from './TroubleshootingModal';
 
@@ -124,6 +140,7 @@ export default function VoiceModal({ visible, onClose, onExpenseParsed }) {
   const bar1 = useSharedValue(8);
   const bar2 = useSharedValue(16);
   const bar3 = useSharedValue(24);
+  const bar4 = useSharedValue(12);
   const bar5 = useSharedValue(18);
 
   useEffect(() => {

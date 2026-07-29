@@ -39,7 +39,7 @@
         }
       ]
     ],
-    "newArchEnabled": true,
+    "newArchEnabled": false,
     "extra": {
       "eas": {
         "projectId": "e044447d-6b24-4645-9104-d511729ee447"
