@@ -20,9 +20,29 @@ export const getExpenses = async () => {
   }
 };
 
+const listeners = new Set();
+
+export const subscribeExpensesChange = (callback) => {
+  listeners.add(callback);
+  return () => {
+    listeners.delete(callback);
+  };
+};
+
+const notifyListeners = () => {
+  listeners.forEach((cb) => {
+    try {
+      cb();
+    } catch (e) {
+      console.log('Error notifying expense listener:', e);
+    }
+  });
+};
+
 export const saveExpenses = async (expenses) => {
   try {
     await AsyncStorage.setItem(EXPENSES_KEY, JSON.stringify(expenses));
+    notifyListeners();
     return true;
   } catch {
     return false;
@@ -113,6 +133,7 @@ export const getStats = async () => {
     totalCount: expenses.length,
     categoryTotals,
     recentExpenses,
+    allExpenses: expenses,
   };
 };
 
@@ -140,6 +161,7 @@ export const getMonthlyChartData = async () => {
 export const clearAllExpenses = async () => {
   try {
     await AsyncStorage.removeItem(EXPENSES_KEY);
+    notifyListeners();
     return true;
   } catch {
     return false;

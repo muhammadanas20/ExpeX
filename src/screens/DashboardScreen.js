@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
@@ -14,24 +14,35 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { colors, shadows } from '../constants/colors';
-import { getStats, deleteExpense } from '../utils/storage';
+import { getStats, deleteExpense, subscribeExpensesChange } from '../utils/storage';
 import StatsCard from '../components/StatsCard';
 import ExpenseCard from '../components/ExpenseCard';
 import AnimatedHeader from '../components/AnimatedHeader';
 import EmptyState from '../components/EmptyState';
 import AnimatedLoader from '../components/AnimatedLoader';
 import FooterCredit from '../components/FooterCredit';
+import ExpenseHeatmap from '../components/ExpenseHeatmap';
+import DayDetailsModal from '../components/DayDetailsModal';
 
 export default function DashboardScreen({ onSeeAll }) {
   const navigation = useNavigation();
   const [stats, setStats] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [selectedDay, setSelectedDay] = useState(null);
+  const [dayModalVisible, setDayModalVisible] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
       loadStats();
     }, [])
   );
+
+  useEffect(() => {
+    const unsubscribe = subscribeExpensesChange(() => {
+      loadStats();
+    });
+    return () => unsubscribe();
+  }, []);
 
   const loadStats = async () => {
     const data = await getStats();
@@ -42,6 +53,11 @@ export default function DashboardScreen({ onSeeAll }) {
     setRefreshing(true);
     await loadStats();
     setRefreshing(false);
+  };
+
+  const handleSelectDay = (day) => {
+    setSelectedDay(day);
+    setDayModalVisible(true);
   };
 
   const handleDelete = (item) => {
@@ -131,39 +147,11 @@ export default function DashboardScreen({ onSeeAll }) {
           </View>
         </View>
 
-        <Animated.View
-          entering={FadeInDown.delay(300).springify().damping(15)}
-          style={styles.summaryCard}
-        >
-          <LinearGradient
-            colors={[colors.bgCard, colors.bgCardLight]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.summaryGradient}
-          >
-            <View style={styles.summaryRow}>
-              <View style={styles.summaryItem}>
-                <Ionicons name="receipt" size={20} color={colors.primaryLight} />
-                <Text style={styles.summaryValue}>{stats.monthlyCount}</Text>
-                <Text style={styles.summaryLabel}>This Month</Text>
-              </View>
-              <View style={styles.summaryDivider} />
-              <View style={styles.summaryItem}>
-                <Ionicons name="documents" size={20} color={colors.secondary} />
-                <Text style={styles.summaryValue}>{stats.totalCount}</Text>
-                <Text style={styles.summaryLabel}>Total Entries</Text>
-              </View>
-              <View style={styles.summaryDivider} />
-              <View style={styles.summaryItem}>
-                <Ionicons name="pricetags" size={20} color={colors.accent} />
-                <Text style={styles.summaryValue}>
-                  {Object.keys(stats.categoryTotals).length}
-                </Text>
-                <Text style={styles.summaryLabel}>Categories</Text>
-              </View>
-            </View>
-          </LinearGradient>
-        </Animated.View>
+        {/* 3-Month Realtime Expense Heatmap Grid */}
+        <ExpenseHeatmap
+          expenses={stats.allExpenses}
+          onSelectDay={handleSelectDay}
+        />
 
         <Animated.View
           entering={FadeInDown.delay(400).springify().damping(15)}
@@ -207,6 +195,15 @@ export default function DashboardScreen({ onSeeAll }) {
         <FooterCredit />
         <View style={styles.bottomSpacer} />
       </ScrollView>
+
+      {/* Day Details Modal */}
+      <DayDetailsModal
+        visible={dayModalVisible}
+        dayData={selectedDay}
+        onClose={() => setDayModalVisible(false)}
+        onEditExpense={(expense) => navigation.navigate('AddExpense', { expense })}
+        onDeleteExpense={handleDelete}
+      />
     </LinearGradient>
   );
 }

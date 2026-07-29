@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback } from 'react';
+import React, { useState, useRef, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
@@ -16,7 +16,7 @@ import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { colors } from '../constants/colors';
-import { getExpenses, deleteExpense, clearAllExpenses } from '../utils/storage';
+import { getExpenses, deleteExpense, clearAllExpenses, subscribeExpensesChange } from '../utils/storage';
 import ExpenseCard from '../components/ExpenseCard';
 import EmptyState from '../components/EmptyState';
 import AnimatedLoader from '../components/AnimatedLoader';
@@ -54,6 +54,13 @@ export default function HistoryScreen() {
       loadData();
     }, [])
   );
+
+  useEffect(() => {
+    const unsubscribe = subscribeExpensesChange(() => {
+      loadData();
+    });
+    return () => unsubscribe();
+  }, []);
 
   const loadData = async () => {
     setLoading(true);
