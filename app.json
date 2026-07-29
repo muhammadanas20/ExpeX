@@ -26,16 +26,16 @@
       },
       "package": "com.expensex.app",
       "permissions": [
-        "RECORD_AUDIO",
-        "MODIFY_AUDIO_SETTINGS",
-        "android.permission.RECORD_AUDIO"
+        "RECORD_AUDIO"
       ]
     },
     "plugins": [
       [
         "expo-speech-recognition",
         {
-          "microphonePermission": "Allow ExpeX to access your microphone for voice expense tracking."
+          "microphonePermission": "Allow ExpeX to access your microphone for voice expense tracking.",
+          "speechRecognitionPermission": "Allow ExpeX to use speech recognition to log your expenses automatically.",
+          "androidSpeechServicePackages": ["com.google.android.googlequicksearchbox"]
         }
       ]
     ],

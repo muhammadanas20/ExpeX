@@ -22,7 +22,7 @@ import EmptyState from '../components/EmptyState';
 import AnimatedLoader from '../components/AnimatedLoader';
 import FooterCredit from '../components/FooterCredit';
 
-export default function DashboardScreen() {
+export default function DashboardScreen({ onSeeAll }) {
   const navigation = useNavigation();
   const [stats, setStats] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -179,7 +179,7 @@ export default function DashboardScreen() {
               <Text style={styles.addDirectText}>Add</Text>
             </TouchableOpacity>
             {stats.totalCount > 0 && (
-              <TouchableOpacity onPress={() => navigation.navigate('History')}>
+              <TouchableOpacity onPress={() => (onSeeAll ? onSeeAll() : navigation.navigate('AddExpense'))}>
                 <Text style={styles.seeAll}>See All</Text>
               </TouchableOpacity>
             )}
