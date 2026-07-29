@@ -548,6 +548,7 @@ export default function VoiceModal({ visible, onClose, onExpenseParsed }) {
     onClose();
   };
 
+  const restart = () => {
     setStep('listening');
     setManualText('');
     setParsedExpense(null);
@@ -656,6 +657,8 @@ export default function VoiceModal({ visible, onClose, onExpenseParsed }) {
                     </View>
                   </View>
                 )}
+              </LinearGradient>
+            </View>
           </Animated.View>
         </View>
       </Modal>
