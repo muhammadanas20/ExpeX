@@ -3,10 +3,9 @@ import { TouchableOpacity, StyleSheet } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
-  withSpring,
-  withTiming,
   withRepeat,
-  withSequence,
+  withTiming,
+  withSpring,
   Easing,
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -17,38 +16,25 @@ import { colors, shadows } from '../constants/colors';
 export default function FloatingMicButton({ onPress }) {
   const scale = useSharedValue(1);
   const glowOpacity = useSharedValue(0.3);
-  const rotateDeg = useSharedValue(0);
 
   useEffect(() => {
     glowOpacity.value = withRepeat(
-      withSequence(
-        withTiming(0.6, { duration: 1500, easing: Easing.inOut(Easing.ease) }),
-        withTiming(0.3, { duration: 1500, easing: Easing.inOut(Easing.ease) })
-      ),
+      withTiming(0.55, { duration: 1400, easing: Easing.inOut(Easing.ease) }),
       -1,
       true
-    );
-
-    rotateDeg.value = withRepeat(
-      withTiming(360, { duration: 8000, easing: Easing.linear }),
-      -1,
-      false
     );
   }, []);
 
   const animatedGlow = useAnimatedStyle(() => ({
     opacity: glowOpacity.value,
-    transform: [{ rotate: `${rotateDeg.value}deg` }],
+    transform: [{ scale: 1 + glowOpacity.value * 0.2 }],
   }));
 
   const handlePress = () => {
-    try {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-    } catch (e) {}
-    scale.value = withSequence(
-      withSpring(0.85, { damping: 8 }),
-      withSpring(1, { damping: 12 })
-    );
+    try { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); } catch {}
+    scale.value = withSpring(0.9, { damping: 8 }, () => {
+      scale.value = withSpring(1, { damping: 12 });
+    });
     onPress?.();
   };
 
@@ -59,14 +45,14 @@ export default function FloatingMicButton({ onPress }) {
   return (
     <Animated.View style={[styles.container, btnScale]}>
       <Animated.View style={[styles.glowRing, animatedGlow]} />
-      <TouchableOpacity activeOpacity={0.8} onPress={handlePress}>
+      <TouchableOpacity activeOpacity={0.85} onPress={handlePress}>
         <LinearGradient
           colors={[colors.primary, colors.primaryDark]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.button}
         >
-          <Ionicons name="mic" size={28} color="#fff" />
+          <Ionicons name="mic" size={26} color="#fff" />
         </LinearGradient>
       </TouchableOpacity>
     </Animated.View>
@@ -74,25 +60,7 @@ export default function FloatingMicButton({ onPress }) {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 100,
-  },
-  glowRing: {
-    position: 'absolute',
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: colors.primary,
-    opacity: 0.3,
-  },
-  button: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...shadows.glow,
-  },
+  container: { alignItems: 'center', justifyContent: 'center', zIndex: 100 },
+  glowRing: { position: 'absolute', width: 68, height: 68, borderRadius: 34, backgroundColor: colors.primary, opacity: 0.3 },
+  button: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', ...shadows.glow },
 });

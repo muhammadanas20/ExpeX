@@ -26,6 +26,7 @@ export default function BottomTabNavigator() {
   const insets = useSafeAreaInsets();
   const [activeTab, setActiveTab] = useState('Dashboard');
   const [voiceModalVisible, setVoiceModalVisible] = useState(false);
+  const micLockRef = React.useRef(false);
 
   const handleVoiceExpense = async (parsed) => {
     try {
@@ -33,6 +34,7 @@ export default function BottomTabNavigator() {
         title: parsed.title || 'Voice Expense',
         amount: parsed.amount || 0,
         category: parsed.category || 'Other',
+        note: parsed.rawText ? `Voice: ${parsed.rawText}` : '',
       });
       try {
         await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -43,13 +45,17 @@ export default function BottomTabNavigator() {
   };
 
   const onMicPress = () => {
+    if (micLockRef.current) return;
+    micLockRef.current = true;
     try {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
     } catch (e) {}
     setVoiceModalVisible(true);
+    setTimeout(() => { micLockRef.current = false; }, 800);
   };
 
   const switchTab = (tab) => {
+    if (tab === activeTab) return;
     try {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     } catch (e) {}
@@ -61,7 +67,11 @@ export default function BottomTabNavigator() {
   return (
     <View style={styles.container}>
       <View style={styles.screenContainer}>
-        {activeTab === 'Dashboard' ? <DashboardScreen /> : <HistoryScreen />}
+        {activeTab === 'Dashboard' ? (
+          <DashboardScreen onSeeAll={() => switchTab('History')} />
+        ) : (
+          <HistoryScreen />
+        )}
       </View>
 
       <View style={[styles.tabBarWrapper, { paddingBottom: bottomPadding }]}>
@@ -98,24 +108,17 @@ export default function BottomTabNavigator() {
             />
           </TouchableOpacity>
 
-          {/* Center Floating Gemini RGB Mic Button */}
+          {/* Center Mic Button - simplified for stability */}
           <View style={styles.micWrapper}>
             <TouchableOpacity activeOpacity={0.85} onPress={onMicPress}>
               <View style={styles.micRingBorder}>
                 <LinearGradient
-                  colors={['#00F5D4', '#7C3AED', '#EC4899', '#3B82F6', '#F59E0B']}
+                  colors={[colors.primary, colors.primaryDark]}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 1 }}
-                  style={styles.micGradientBorder}
+                  style={styles.micButton}
                 >
-                  <LinearGradient
-                    colors={[colors.primary, colors.primaryDark]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={styles.micButton}
-                  >
-                    <Ionicons name="mic" size={26} color="#fff" />
-                  </LinearGradient>
+                  <Ionicons name="mic" size={26} color="#fff" />
                 </LinearGradient>
               </View>
             </TouchableOpacity>
@@ -211,14 +214,12 @@ const styles = StyleSheet.create({
     marginTop: -28,
   },
   micRingBorder: {
-    borderRadius: 31,
-    padding: 2,
+    borderRadius: 32,
+    padding: 3,
     backgroundColor: colors.bg,
     ...shadows.glow,
-  },
-  micGradientBorder: {
-    borderRadius: 30,
-    padding: 2,
+    borderWidth: 2,
+    borderColor: colors.primary + '50',
   },
   micButton: {
     width: 56,
